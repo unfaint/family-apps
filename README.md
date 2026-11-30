@@ -32,11 +32,7 @@ Each app's own repo publishes into this one from GitHub Actions:
 
 ### In the app's repo
 
-1. **Create a keystore for this app.** Use one per app, with its own file name and alias. Keep it forever (an update signed with a different key can't install over the old one, so the app would have to be uninstalled and its data lost). Back it up with its passwords in a password manager, and never commit it.
-   ```bash
-   keytool -genkeypair -v -keystore myapp-release.jks -alias myapp \
-     -keyalg RSA -keysize 4096 -validity 36500
-   ```
+1. **Create a keystore for this app.** Use one per app, with its own file name and alias. Keep it forever (an update signed with a different key can't install over the old one, so the app would have to be uninstalled and its data lost). Back it up with its passwords in a password manager, and never commit it. See [Creating a keystore](#creating-a-keystore) for the options.
 2. **Add Actions secrets** (Settings → Secrets and variables → Actions):
    - `KEYSTORE_BASE64`: `base64 -w0 myapp-release.jks` (macOS: `base64 -i myapp-release.jks`)
    - `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`
@@ -48,6 +44,49 @@ Each app's own repo publishes into this one from GitHub Actions:
 ### In this repo
 
 Add a row to the Apps table above.
+
+## Creating a keystore
+
+Pick one option. Replace `myapp` with the app's name. Whichever you use, note the file path, the keystore password, the alias and the key password: they become the `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` secrets.
+
+### Option 1: `keytool` (needs a JDK)
+
+```bash
+keytool -genkeypair -v -keystore myapp-release.jks -alias myapp \
+  -keyalg RSA -keysize 4096 -validity 36500
+```
+
+It prompts for a password, your name and organization (anything is fine) and a key password (Enter reuses the keystore password).
+
+If you get "unable to locate a Java Runtime" you don't need to install Java separately: Android Studio bundles one.
+
+- macOS: `"/Applications/Android Studio.app/Contents/jbr/Contents/Home/bin/keytool"`
+- Windows: `"C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe"`
+
+Use that path in place of `keytool` in the command above. Or install a JDK (for example `brew install openjdk` on macOS).
+
+### Option 2: Android Studio UI
+
+Build → Generate Signed App Bundle / APK → APK → Create new… Fill in the form and note the path, passwords and alias. You can cancel the wizard afterwards: the keystore file is already created.
+
+### Option 3: `openssl` (no Java)
+
+This makes a PKCS12 keystore, which Android tooling and the CI workflow accept as well as a `.jks`:
+
+```bash
+openssl req -x509 -newkey rsa:4096 -keyout key.pem -out cert.pem \
+  -days 36500 -nodes -subj "/CN=myapp"
+openssl pkcs12 -export -inkey key.pem -in cert.pem \
+  -name myapp -out myapp-release.p12
+rm key.pem cert.pem
+```
+
+The export password you enter is used as both `KEYSTORE_PASSWORD` and `KEY_PASSWORD`, and the alias is the `-name` value. This option has not been tested end to end: if a build rejects the keystore, use Option 1 or 2.
+
+### After creating it
+
+- Encode it for GitHub: `base64 -w0 myapp-release.jks` (macOS: `base64 -i myapp-release.jks`) and store the output as `KEYSTORE_BASE64`.
+- Back up the file and its passwords before doing anything else.
 
 ## Releasing
 
