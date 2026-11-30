@@ -33,12 +33,12 @@ Each app's own repo publishes into this one from GitHub Actions:
 ### In the app's repo
 
 1. **Create a keystore for this app.** Use one per app, with its own file name and alias. Keep it forever (an update signed with a different key can't install over the old one, so the app would have to be uninstalled and its data lost). Back it up with its passwords in a password manager, and never commit it. See [Creating a keystore](#creating-a-keystore) for the options.
-2. **Add Actions secrets** (Settings → Secrets and variables → Actions):
+2. **Add the secrets to a GitHub environment** (Settings → Environments → New environment, named `main`; add them under that environment's *Environment secrets*):
    - `KEYSTORE_BASE64`: `base64 -w0 myapp-release.jks` (macOS: `base64 -i myapp-release.jks`)
    - `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`
    - `FAMILY_APPS_TOKEN`: a fine-grained personal access token limited to this repo with **Contents: Read and write**. The same token can be reused in every app repo.
 3. **Configure Gradle signing.** In `app/build.gradle.kts`, read `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` from environment variables for the release build, and `VERSION_CODE` and `VERSION_NAME` for the version. Leave release builds unsigned when `KEYSTORE_FILE` is unset. Copy it from Notefy.
-4. **Copy the workflow.** Copy `.github/workflows/release.yml` from the Notefy repo and change the app name in the tag, release title and APK file name.
+4. **Copy the workflow.** Copy `.github/workflows/release.yml` from the Notefy repo and change the app name in the tag, release title and APK file name. Keep the `environment: main` line on the job, or the secrets won't be readable. If you restrict the environment's deployment branches or tags, allow `v*` tags, because releases run on tag pushes.
 5. **Keep the `applicationId` stable.** Changing it later installs a separate app and leaves the old data behind.
 
 ### In this repo
